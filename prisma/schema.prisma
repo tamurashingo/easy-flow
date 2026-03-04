@@ -1,0 +1,39 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DefinitionStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model WorkflowDefinition {
+  id           String           @id @default(cuid())
+  workflowId   String           @unique @map("workflow_id")
+  name         String
+  icon         String?
+  description  String?
+  version      Int              @default(1)
+  status       DefinitionStatus @default(DRAFT)
+  definition   Json
+  triggers     String[]
+  endScreens   String[]         @map("end_screens")
+  idPrefix     String           @map("id_prefix")
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+
+  @@map("workflow_definitions")
+}
+
+model DocumentSequence {
+  workflowId String @id @map("workflow_id")
+  lastNumber Int    @default(0) @map("last_number")
+
+  @@map("document_sequences")
+}

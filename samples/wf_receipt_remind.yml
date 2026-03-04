@@ -1,0 +1,76 @@
+workflow:
+  id: "wf_receipt_remind"
+  name: "領収書催促"
+  icon: "📧"
+  description: "領収書の催促送信と受領結果の記録"
+  triggers:
+    - flow_link
+
+  screens:
+    - id: "scr_remind"
+      name: "催促送信"
+      description: "領収書の催促を送信する"
+      fields:
+        - name: "target_name"
+          label: "催促先"
+          type: "text"
+          required: true
+        - name: "original_amount"
+          label: "元金額"
+          type: "currency"
+          currency: "JPY"
+        - name: "payment_date"
+          label: "振込日"
+          type: "date"
+        - name: "remind_date"
+          label: "催促日"
+          type: "date"
+          required: true
+          default: "today"
+        - name: "remind_method"
+          label: "催促方法"
+          type: "select"
+          required: true
+          options:
+            - value: "email"
+              label: "メール"
+            - value: "phone"
+              label: "電話"
+            - value: "slack"
+              label: "Slack"
+        - name: "message"
+          label: "催促メッセージ"
+          type: "textarea"
+          rows: 4
+
+    - id: "scr_result"
+      name: "結果記録"
+      description: "領収書の受領結果を記録する"
+      fields:
+        - name: "received"
+          label: "領収書受領"
+          type: "boolean"
+          required: true
+        - name: "received_date"
+          label: "受領日"
+          type: "date"
+        - name: "result_notes"
+          label: "備考"
+          type: "textarea"
+          rows: 3
+
+  steps:
+    - from: "scr_remind"
+      to: "scr_result"
+      type: "advance"
+      condition: "submit"
+      label: "結果記録へ"
+
+    - from: "scr_result"
+      to: null
+      type: "end"
+      condition: "submit"
+      label: "完了"
+
+  end_screens:
+    - "scr_result"

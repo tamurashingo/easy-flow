@@ -1,0 +1,144 @@
+workflow:
+  id: "wf_quote"
+  name: "見積承認業務"
+  icon: "📋"
+  description: "見積書の作成→上長承認→顧客送付"
+  triggers:
+    - manual
+
+  screens:
+    - id: "scr_draft"
+      name: "見積作成"
+      description: "営業担当が見積書を作成する"
+      fields:
+        - name: "title"
+          label: "見積件名"
+          type: "text"
+          required: true
+          max_length: 200
+          placeholder: "例: Webサイトリニューアル"
+        - name: "customer_name"
+          label: "顧客名"
+          type: "text"
+          required: true
+          max_length: 100
+        - name: "amount"
+          label: "見積金額"
+          type: "currency"
+          required: true
+          min: 0
+          max: 999999999
+          currency: "JPY"
+        - name: "tax_rate"
+          label: "税率"
+          type: "percent"
+          required: true
+          default: 10
+        - name: "delivery_date"
+          label: "納品予定日"
+          type: "date"
+          required: true
+        - name: "notes"
+          label: "備考"
+          type: "textarea"
+          rows: 4
+
+    - id: "scr_approval"
+      name: "上長承認"
+      description: "上長が見積内容を確認し承認・却下・差戻しを行う"
+      fields:
+        - name: "approved_amount"
+          label: "承認金額"
+          type: "currency"
+          required: true
+          currency: "JPY"
+        - name: "approval_result"
+          label: "承認結果"
+          type: "select"
+          required: true
+          options:
+            - value: "approved"
+              label: "承認"
+            - value: "rejected"
+              label: "却下"
+            - value: "revision"
+              label: "差戻し"
+        - name: "approver_comment"
+          label: "コメント"
+          type: "textarea"
+          rows: 3
+
+    - id: "scr_send"
+      name: "顧客送付"
+      description: "承認済み見積書を顧客に送付する"
+      fields:
+        - name: "send_date"
+          label: "送付日"
+          type: "date"
+          required: true
+          default: "today"
+        - name: "send_email"
+          label: "送付先メール"
+          type: "email"
+          required: true
+        - name: "send_method"
+          label: "送付方法"
+          type: "select"
+          required: true
+          options:
+            - value: "email"
+              label: "メール"
+            - value: "postal"
+              label: "郵送"
+            - value: "hand"
+              label: "手渡し"
+
+    - id: "scr_rejected"
+      name: "却下終了"
+      description: "見積が却下された場合の終了画面"
+      fields:
+        - name: "reject_reason"
+          label: "却下理由"
+          type: "textarea"
+          rows: 4
+
+  steps:
+    - from: "scr_draft"
+      to: "scr_approval"
+      type: "advance"
+      condition: "submit"
+      label: "承認依頼"
+      mappings:
+        - from: "scr_draft.amount"
+          to: "approved_amount"
+
+    - from: "scr_approval"
+      to: "scr_send"
+      type: "advance"
+      condition: "approval_result=='approved'"
+      label: "承認→送付"
+
+    - from: "scr_approval"
+      to: "scr_rejected"
+      type: "advance"
+      condition: "approval_result=='rejected'"
+      label: "却下→終了"
+      mappings:
+        - from: "scr_approval.approver_comment"
+          to: "reject_reason"
+
+    - from: "scr_approval"
+      to: "scr_draft"
+      type: "back"
+      condition: "approval_result=='revision'"
+      label: "差戻し→再編集"
+
+    - from: "scr_send"
+      to: null
+      type: "end"
+      condition: "submit"
+      label: "送付完了"
+
+  end_screens:
+    - "scr_send"
+    - "scr_rejected"

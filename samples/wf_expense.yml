@@ -1,0 +1,159 @@
+workflow:
+  id: "wf_expense"
+  name: "経費精算"
+  icon: "💰"
+  description: "経費申請→上長承認→振込完了（→領収書催促）"
+  triggers:
+    - manual
+
+  screens:
+    - id: "scr_apply"
+      name: "経費申請"
+      description: "経費精算の申請を行う"
+      fields:
+        - name: "applicant_name"
+          label: "申請者"
+          type: "text"
+          required: true
+        - name: "department"
+          label: "部署"
+          type: "select"
+          required: true
+          options:
+            - value: "sales"
+              label: "営業部"
+            - value: "dev"
+              label: "開発部"
+            - value: "hr"
+              label: "人事部"
+            - value: "admin"
+              label: "総務部"
+        - name: "category"
+          label: "経費区分"
+          type: "select"
+          required: true
+          options:
+            - value: "travel"
+              label: "交通費"
+            - value: "meal"
+              label: "飲食費"
+            - value: "supply"
+              label: "消耗品費"
+            - value: "other"
+              label: "その他"
+        - name: "amount"
+          label: "金額"
+          type: "currency"
+          required: true
+          min: 1
+          currency: "JPY"
+        - name: "purpose"
+          label: "利用目的"
+          type: "textarea"
+          required: true
+          rows: 3
+        - name: "receipt_url"
+          label: "領収書URL"
+          type: "url"
+
+    - id: "scr_mgr"
+      name: "上長承認"
+      description: "上長が経費内容を確認し承認・却下を行う"
+      fields:
+        - name: "mgr_result"
+          label: "承認結果"
+          type: "select"
+          required: true
+          options:
+            - value: "approved"
+              label: "承認"
+            - value: "rejected"
+              label: "却下"
+        - name: "mgr_amount"
+          label: "承認金額"
+          type: "currency"
+          required: true
+          currency: "JPY"
+        - name: "mgr_comment"
+          label: "コメント"
+          type: "textarea"
+          rows: 3
+
+    - id: "scr_pay"
+      name: "振込完了"
+      description: "経理が振込処理を完了する"
+      fields:
+        - name: "payment_date"
+          label: "振込日"
+          type: "date"
+          required: true
+          default: "today"
+        - name: "payment_amount"
+          label: "振込金額"
+          type: "currency"
+          required: true
+          currency: "JPY"
+        - name: "receipt_received"
+          label: "領収書受領"
+          type: "boolean"
+
+    - id: "scr_mgr_rejected"
+      name: "上長却下"
+      description: "却下された経費精算の終了画面"
+      fields:
+        - name: "final_comment"
+          label: "最終コメント"
+          type: "textarea"
+          rows: 3
+
+  steps:
+    - from: "scr_apply"
+      to: "scr_mgr"
+      type: "advance"
+      condition: "submit"
+      label: "承認依頼"
+      mappings:
+        - from: "scr_apply.amount"
+          to: "mgr_amount"
+
+    - from: "scr_mgr"
+      to: "scr_pay"
+      type: "advance"
+      condition: "mgr_result=='approved'"
+      label: "承認→振込"
+      mappings:
+        - from: "scr_mgr.mgr_amount"
+          to: "payment_amount"
+
+    - from: "scr_mgr"
+      to: "scr_mgr_rejected"
+      type: "advance"
+      condition: "mgr_result=='rejected'"
+      label: "却下→終了"
+      mappings:
+        - from: "scr_mgr.mgr_comment"
+          to: "final_comment"
+
+    - from: "scr_pay"
+      to: null
+      type: "end"
+      condition: "receipt_received==true"
+      label: "完了"
+
+    - from: "scr_pay"
+      to: null
+      type: "flow_link"
+      condition: "receipt_received==false"
+      label: "領収書催促フローへ"
+      flow_link:
+        target_workflow: "wf_receipt_remind"
+        mappings:
+          - from: "scr_apply.applicant_name"
+            to: "target_name"
+          - from: "scr_pay.payment_amount"
+            to: "original_amount"
+          - from: "scr_pay.payment_date"
+            to: "payment_date"
+
+  end_screens:
+    - "scr_mgr_rejected"
